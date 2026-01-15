@@ -1,0 +1,29 @@
+{
+  "name": "bus-management-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bus Transportation Management System - Cyprus",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "db:generate": "npm run db:generate --workspace=@bus-system/backend",
+    "db:migrate": "npm run db:migrate --workspace=@bus-system/backend",
+    "db:push": "npm run db:push --workspace=@bus-system/backend",
+    "db:studio": "npm run db:studio --workspace=@bus-system/backend",
+    "db:seed": "npm run db:seed --workspace=@bus-system/backend"
+  },
+  "devDependencies": {
+    "turbo": "^2.0.0",
+    "typescript": "^5.3.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "packageManager": "npm@10.0.0"
+}

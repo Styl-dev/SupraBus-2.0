@@ -1,0 +1,938 @@
+// Bus Transportation Management System - Database Schema
+// Version: 2.0
+// Database: PostgreSQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum BusStatus {
+  Active
+  Inactive
+  Under_Maintenance
+}
+
+enum LicenseType {
+  Transporter_E
+  Registration
+  MOT
+  Speed_Limitation
+  Tacograph
+  Insurance
+}
+
+enum LicenseStatus {
+  Valid
+  Expired
+  Expiring_Soon
+}
+
+enum AvailabilityStatus {
+  Available
+  Maintenance
+  Booked
+  Out_of_Service
+}
+
+enum EmployeeRole {
+  Driver
+  Escort
+  Maintenance_Employee
+}
+
+enum EmployeeStatus {
+  Active
+  Inactive
+}
+
+enum CertificationType {
+  Professional_Driving_Licence
+  Clean_Criminal_Record
+  Clean_Sexual_Abuse_Record
+}
+
+enum EmployeeAvailabilityStatus {
+  Available
+  Holiday
+  Sick
+  Rest_Day
+  Training
+}
+
+enum BillingType {
+  Monthly
+  Per_Trip
+  Mixed
+}
+
+enum ContractType {
+  School_Season
+  Army
+  Recurring_Monthly
+  One_Time
+  Other
+}
+
+enum ContractStatus {
+  Draft
+  Active
+  Completed
+  Cancelled
+}
+
+enum BillingFrequency {
+  Per_Trip
+  Weekly
+  Monthly
+  On_Completion
+}
+
+enum AssignmentRole {
+  Driver
+  Escort
+}
+
+enum TripType {
+  Predefined_Route
+  Ad_Hoc
+}
+
+enum TripStatus {
+  Scheduled
+  In_Progress
+  Completed
+  Cancelled
+}
+
+enum RecurrencePattern {
+  Daily
+  Weekdays
+  Weekly
+  Custom
+}
+
+enum InvoiceType {
+  Auto_Generated
+  Manual
+  Credit_Note
+}
+
+enum PaymentStatus {
+  Unpaid
+  Partially_Paid
+  Paid
+  Overdue
+  Cancelled
+}
+
+enum PaymentMethod {
+  Cash
+  Bank_Transfer
+  Check
+  Credit_Card
+  Other
+}
+
+enum VendorBillType {
+  Maintenance
+  Fuel
+  Supplies
+  Parts
+  Insurance
+  Wages
+  Utilities
+  Other
+}
+
+enum MaintenanceType {
+  Oil_Change
+  Tire_Replacement
+  Brake_Service
+  Inspection
+  Repair
+  Scheduled_Service
+  Other
+}
+
+enum MaintenanceStatus {
+  Scheduled
+  In_Progress
+  Completed
+  Cancelled
+}
+
+enum FuelSource {
+  Excel_Upload
+  Manual_Entry
+}
+
+enum UploadStatus {
+  Processing
+  Completed
+  Failed
+}
+
+enum AuditAction {
+  Create
+  Update
+  Delete
+  Restore
+}
+
+enum EntityType {
+  Bus_License
+  Employee_Certification
+  Contract
+  Invoice
+  Vendor_Bill
+}
+
+// ============================================================================
+// COMPANY SETTINGS
+// ============================================================================
+
+model CompanySettings {
+  id                       Int      @id @default(autoincrement())
+  companyName              String   @map("company_name")
+  address                  String?
+  city                     String?
+  postalCode               String?  @map("postal_code")
+  country                  String   @default("Cyprus")
+  vatNumber                String?  @map("vat_number")
+  phone                    String?
+  email                    String?
+  logoUrl                  String?  @map("logo_url")
+  nextInvoiceNumber        Int      @default(1) @map("next_invoice_number")
+  defaultVatRate           Decimal  @default(19.00) @map("default_vat_rate") @db.Decimal(5, 2)
+  defaultPaymentTermsDays  Int      @default(30) @map("default_payment_terms_days")
+  invoicePrefix            String   @default("INV-") @map("invoice_prefix")
+  invoiceFooterText        String?  @map("invoice_footer_text")
+  createdAt                DateTime @default(now()) @map("created_at")
+  updatedAt                DateTime @updatedAt @map("updated_at")
+
+  @@map("company_settings")
+}
+
+// ============================================================================
+// FLEET MANAGEMENT
+// ============================================================================
+
+model Bus {
+  id             Int       @id @default(autoincrement())
+  licensePlate   String    @unique @map("license_plate")
+  vinNumber      String    @unique @map("vin_number")
+  manufacturer   String
+  model          String
+  dateProduced   DateTime? @map("date_produced") @db.Date
+  capacity       Int
+  currentMileage Int       @default(0) @map("current_mileage")
+  status         BusStatus @default(Active)
+  purchaseDate   DateTime? @map("purchase_date") @db.Date
+  purchaseCost   Decimal?  @map("purchase_cost") @db.Decimal(10, 2)
+  notes          String?
+  deletedAt      DateTime? @map("deleted_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  licenses             BusLicense[]
+  availability         BusAvailability[]
+  contractAssignments  ContractBusAssignment[]
+  trips                Trip[]
+  vendorBills          VendorBill[]
+  maintenanceRecords   MaintenanceRecord[]
+  fuelRecords          FuelRecord[]
+  invoiceLineItems     InvoiceLineItem[]
+  recurringTripTemplates RecurringTripTemplate[]
+
+  @@index([status])
+  @@index([licensePlate])
+  @@map("buses")
+}
+
+model BusLicense {
+  id               Int           @id @default(autoincrement())
+  busId            Int           @map("bus_id")
+  licenseType      LicenseType   @map("license_type")
+  issueDate        DateTime      @map("issue_date") @db.Date
+  expirationDate   DateTime      @map("expiration_date") @db.Date
+  documentNumber   String?       @map("document_number")
+  issuingAuthority String?       @map("issuing_authority")
+  cost             Decimal?      @db.Decimal(10, 2)
+  status           LicenseStatus @default(Valid)
+  documentFile     String?       @map("document_file")
+  notes            String?
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  // Relations
+  bus Bus @relation(fields: [busId], references: [id], onDelete: Cascade)
+
+  @@index([expirationDate])
+  @@index([busId, licenseType])
+  @@map("bus_licenses")
+}
+
+model BusAvailability {
+  id        Int                @id @default(autoincrement())
+  busId     Int                @map("bus_id")
+  date      DateTime           @db.Date
+  status    AvailabilityStatus
+  reason    String?
+  createdAt DateTime           @default(now()) @map("created_at")
+  updatedAt DateTime           @updatedAt @map("updated_at")
+
+  // Relations
+  bus Bus @relation(fields: [busId], references: [id], onDelete: Cascade)
+
+  @@unique([busId, date])
+  @@index([busId, date])
+  @@map("bus_availability")
+}
+
+// ============================================================================
+// EMPLOYEE MANAGEMENT
+// ============================================================================
+
+model Employee {
+  id        Int            @id @default(autoincrement())
+  firstName String         @map("first_name")
+  lastName  String         @map("last_name")
+  email     String?
+  phone     String?
+  role      EmployeeRole
+  hireDate  DateTime?      @map("hire_date") @db.Date
+  status    EmployeeStatus @default(Active)
+  notes     String?
+  deletedAt DateTime?      @map("deleted_at")
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+
+  // Relations
+  certifications         EmployeeCertification[]
+  availability           EmployeeAvailability[]
+  contractAssignments    ContractEmployeeAssignment[]
+  tripsAsDriver          Trip[]                       @relation("DriverTrips")
+  tripsAsEscort          Trip[]                       @relation("EscortTrips")
+  tripTemplatesAsDriver  RecurringTripTemplate[]      @relation("DriverTemplates")
+  tripTemplatesAsEscort  RecurringTripTemplate[]      @relation("EscortTemplates")
+  fuelRecords            FuelRecord[]
+  invoiceLineItems       InvoiceLineItem[]
+
+  @@index([role, status])
+  @@map("employees")
+}
+
+model EmployeeCertification {
+  id                Int               @id @default(autoincrement())
+  employeeId        Int               @map("employee_id")
+  certificationType CertificationType @map("certification_type")
+  issueDate         DateTime          @map("issue_date") @db.Date
+  expirationDate    DateTime          @map("expiration_date") @db.Date
+  documentNumber    String?           @map("document_number")
+  issuingAuthority  String?           @map("issuing_authority")
+  status            LicenseStatus     @default(Valid)
+  documentFile      String?           @map("document_file")
+  notes             String?
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+
+  // Relations
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([expirationDate])
+  @@index([employeeId])
+  @@map("employee_certifications")
+}
+
+model EmployeeAvailability {
+  id         Int                        @id @default(autoincrement())
+  employeeId Int                        @map("employee_id")
+  date       DateTime                   @db.Date
+  status     EmployeeAvailabilityStatus
+  notes      String?
+  createdAt  DateTime                   @default(now()) @map("created_at")
+  updatedAt  DateTime                   @updatedAt @map("updated_at")
+
+  // Relations
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, date])
+  @@index([employeeId, date])
+  @@map("employee_availability")
+}
+
+// ============================================================================
+// CLIENTS
+// ============================================================================
+
+model Client {
+  id                      Int         @id @default(autoincrement())
+  name                    String
+  vatNumber               String?     @map("vat_number")
+  email                   String?
+  phone                   String?
+  address                 String?
+  city                    String?
+  postalCode              String?     @map("postal_code")
+  country                 String      @default("Cyprus")
+  contactPerson           String?     @map("contact_person")
+  billingType             BillingType @default(Per_Trip) @map("billing_type")
+  defaultPaymentTermsDays Int?        @map("default_payment_terms_days")
+  notes                   String?
+  deletedAt               DateTime?   @map("deleted_at")
+  createdAt               DateTime    @default(now()) @map("created_at")
+  updatedAt               DateTime    @updatedAt @map("updated_at")
+
+  // Relations
+  contracts             Contract[]
+  trips                 Trip[]
+  recurringTripTemplates RecurringTripTemplate[]
+  invoices              Invoice[]
+
+  @@index([name])
+  @@index([billingType])
+  @@map("clients")
+}
+
+// ============================================================================
+// VENDORS
+// ============================================================================
+
+model Vendor {
+  id            Int       @id @default(autoincrement())
+  name          String
+  vatNumber     String?   @map("vat_number")
+  email         String?
+  phone         String?
+  fax           String?
+  address       String?
+  city          String?
+  postalCode    String?   @map("postal_code")
+  country       String    @default("Cyprus")
+  contactPerson String?   @map("contact_person")
+  serviceTypes  Json?     @map("service_types") // Array of service types
+  paymentTerms  String?   @map("payment_terms")
+  notes         String?
+  deletedAt     DateTime? @map("deleted_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  vendorBills        VendorBill[]
+  maintenanceRecords MaintenanceRecord[]
+
+  @@index([name])
+  @@map("vendors")
+}
+
+model VendorBill {
+  id                  Int            @id @default(autoincrement())
+  billNumber          String         @map("bill_number")
+  vendorId            Int            @map("vendor_id")
+  busId               Int?           @map("bus_id")
+  maintenanceRecordId Int?           @map("maintenance_record_id")
+  billDate            DateTime       @map("bill_date") @db.Date
+  dueDate             DateTime       @map("due_date") @db.Date
+  billType            VendorBillType @map("bill_type")
+  description         String?
+  subtotal            Decimal        @db.Decimal(10, 2)
+  vatRate             Decimal        @default(19.00) @map("vat_rate") @db.Decimal(5, 2)
+  vatAmount           Decimal        @map("vat_amount") @db.Decimal(10, 2)
+  totalAmount         Decimal        @map("total_amount") @db.Decimal(10, 2)
+  paymentStatus       PaymentStatus  @default(Unpaid) @map("payment_status")
+  documentFile        String?        @map("document_file")
+  notes               String?
+  deletedAt           DateTime?      @map("deleted_at")
+  createdAt           DateTime       @default(now()) @map("created_at")
+  updatedAt           DateTime       @updatedAt @map("updated_at")
+
+  // Relations
+  vendor            Vendor                @relation(fields: [vendorId], references: [id])
+  bus               Bus?                  @relation(fields: [busId], references: [id])
+  maintenanceRecord MaintenanceRecord?    @relation(fields: [maintenanceRecordId], references: [id])
+  lineItems         VendorBillLineItem[]
+  payments          VendorBillPayment[]
+  fuelRecords       FuelRecord[]
+
+  @@unique([vendorId, billNumber])
+  @@index([vendorId])
+  @@index([dueDate, paymentStatus])
+  @@index([busId])
+  @@index([billDate])
+  @@map("vendor_bills")
+}
+
+model VendorBillLineItem {
+  id           Int      @id @default(autoincrement())
+  vendorBillId Int      @map("vendor_bill_id")
+  description  String
+  quantity     Decimal  @db.Decimal(10, 3)
+  unitPrice    Decimal  @map("unit_price") @db.Decimal(10, 2)
+  totalPrice   Decimal  @map("total_price") @db.Decimal(10, 2)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  vendorBill VendorBill @relation(fields: [vendorBillId], references: [id], onDelete: Cascade)
+
+  @@map("vendor_bill_line_items")
+}
+
+model VendorBillPayment {
+  id            Int           @id @default(autoincrement())
+  vendorBillId  Int           @map("vendor_bill_id")
+  amount        Decimal       @db.Decimal(10, 2)
+  paymentDate   DateTime      @map("payment_date") @db.Date
+  paymentMethod PaymentMethod @map("payment_method")
+  reference     String?
+  notes         String?
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  // Relations
+  vendorBill VendorBill @relation(fields: [vendorBillId], references: [id], onDelete: Cascade)
+
+  @@index([vendorBillId])
+  @@map("vendor_bill_payments")
+}
+
+// ============================================================================
+// CONTRACTS
+// ============================================================================
+
+model Contract {
+  id                  Int              @id @default(autoincrement())
+  contractNumber      String           @unique @map("contract_number")
+  contractName        String           @map("contract_name")
+  clientId            Int              @map("client_id")
+  startDate           DateTime         @map("start_date") @db.Date
+  endDate             DateTime         @map("end_date") @db.Date
+  contractType        ContractType     @map("contract_type")
+  contractValue       Decimal?         @map("contract_value") @db.Decimal(10, 2)
+  depositAmount       Decimal?         @map("deposit_amount") @db.Decimal(10, 2)
+  depositReceivedDate DateTime?        @map("deposit_received_date") @db.Date
+  billingFrequency    BillingFrequency @default(Monthly) @map("billing_frequency")
+  status              ContractStatus   @default(Draft)
+  documentFile        String?          @map("document_file")
+  notes               String?
+  createdAt           DateTime         @default(now()) @map("created_at")
+  updatedAt           DateTime         @updatedAt @map("updated_at")
+
+  // Relations
+  client              Client                       @relation(fields: [clientId], references: [id])
+  busAssignments      ContractBusAssignment[]
+  employeeAssignments ContractEmployeeAssignment[]
+  trips               Trip[]
+  recurringTripTemplates RecurringTripTemplate[]
+  invoices            Invoice[]
+
+  @@index([clientId])
+  @@index([status])
+  @@index([startDate, endDate])
+  @@map("contracts")
+}
+
+model ContractBusAssignment {
+  id         Int      @id @default(autoincrement())
+  contractId Int      @map("contract_id")
+  busId      Int      @map("bus_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  bus      Bus      @relation(fields: [busId], references: [id])
+
+  @@unique([contractId, busId])
+  @@map("contract_bus_assignments")
+}
+
+model ContractEmployeeAssignment {
+  id         Int            @id @default(autoincrement())
+  contractId Int            @map("contract_id")
+  employeeId Int            @map("employee_id")
+  role       AssignmentRole
+  createdAt  DateTime       @default(now()) @map("created_at")
+  updatedAt  DateTime       @updatedAt @map("updated_at")
+
+  // Relations
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@unique([contractId, employeeId])
+  @@map("contract_employee_assignments")
+}
+
+// ============================================================================
+// ROUTES
+// ============================================================================
+
+model Route {
+  id                       Int      @id @default(autoincrement())
+  routeName                String   @map("route_name")
+  routeCode                String?  @unique @map("route_code")
+  startLocation            String   @map("start_location")
+  endLocation              String   @map("end_location")
+  distanceKm               Decimal? @map("distance_km") @db.Decimal(10, 2)
+  estimatedDurationMinutes Int?     @map("estimated_duration_minutes")
+  basePrice                Decimal? @map("base_price") @db.Decimal(10, 2)
+  pricePerKm               Decimal? @map("price_per_km") @db.Decimal(10, 2)
+  status                   String   @default("Active") // Active, Inactive
+  notes                    String?
+  createdAt                DateTime @default(now()) @map("created_at")
+  updatedAt                DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  stops                  RouteStop[]
+  trips                  Trip[]
+  recurringTripTemplates RecurringTripTemplate[]
+
+  @@map("routes")
+}
+
+model RouteStop {
+  id                           Int      @id @default(autoincrement())
+  routeId                      Int      @map("route_id")
+  stopOrder                    Int      @map("stop_order")
+  locationName                 String   @map("location_name")
+  estimatedArrivalOffsetMinutes Int?    @map("estimated_arrival_offset_minutes")
+  isPickup                     Boolean  @default(true) @map("is_pickup")
+  isDropoff                    Boolean  @default(true) @map("is_dropoff")
+  notes                        String?
+  createdAt                    DateTime @default(now()) @map("created_at")
+  updatedAt                    DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  route Route @relation(fields: [routeId], references: [id], onDelete: Cascade)
+
+  @@index([routeId, stopOrder])
+  @@map("route_stops")
+}
+
+// ============================================================================
+// TRIPS
+// ============================================================================
+
+model Trip {
+  id                     Int        @id @default(autoincrement())
+  tripType               TripType   @map("trip_type")
+  routeId                Int?       @map("route_id")
+  contractId             Int?       @map("contract_id")
+  busId                  Int        @map("bus_id")
+  driverId               Int        @map("driver_id")
+  escortId               Int?       @map("escort_id")
+  clientId               Int        @map("client_id")
+  departureDatetime      DateTime   @map("departure_datetime")
+  arrivalDatetime        DateTime   @map("arrival_datetime")
+  startLocation          String     @map("start_location")
+  endLocation            String     @map("end_location")
+  passengersCount        Int        @map("passengers_count")
+  isRoundTrip            Boolean    @default(false) @map("is_round_trip")
+  returnDepartureDatetime DateTime? @map("return_departure_datetime")
+  returnArrivalDatetime  DateTime?  @map("return_arrival_datetime")
+  tripPrice              Decimal?   @map("trip_price") @db.Decimal(10, 2)
+  status                 TripStatus @default(Scheduled)
+  cancellationReason     String?    @map("cancellation_reason")
+  notes                  String?
+  createdAt              DateTime   @default(now()) @map("created_at")
+  updatedAt              DateTime   @updatedAt @map("updated_at")
+
+  // Relations
+  route            Route?            @relation(fields: [routeId], references: [id])
+  contract         Contract?         @relation(fields: [contractId], references: [id])
+  bus              Bus               @relation(fields: [busId], references: [id])
+  driver           Employee          @relation("DriverTrips", fields: [driverId], references: [id])
+  escort           Employee?         @relation("EscortTrips", fields: [escortId], references: [id])
+  client           Client            @relation(fields: [clientId], references: [id])
+  invoiceLineItems InvoiceLineItem[]
+
+  @@index([departureDatetime])
+  @@index([busId, departureDatetime])
+  @@index([driverId, departureDatetime])
+  @@index([clientId])
+  @@index([contractId])
+  @@index([status])
+  @@map("trips")
+}
+
+model RecurringTripTemplate {
+  id                 Int               @id @default(autoincrement())
+  templateName       String            @map("template_name")
+  routeId            Int?              @map("route_id")
+  contractId         Int?              @map("contract_id")
+  busId              Int               @map("bus_id")
+  driverId           Int               @map("driver_id")
+  escortId           Int?              @map("escort_id")
+  clientId           Int               @map("client_id")
+  startLocation      String            @map("start_location")
+  endLocation        String            @map("end_location")
+  departureTime      String            @map("departure_time") // HH:MM format
+  arrivalTime        String            @map("arrival_time") // HH:MM format
+  passengersCount    Int               @map("passengers_count")
+  tripPrice          Decimal?          @map("trip_price") @db.Decimal(10, 2)
+  recurrencePattern  RecurrencePattern @map("recurrence_pattern")
+  recurrenceDays     Json?             @map("recurrence_days") // ["Mon", "Tue", ...]
+  effectiveStartDate DateTime          @map("effective_start_date") @db.Date
+  effectiveEndDate   DateTime          @map("effective_end_date") @db.Date
+  isActive           Boolean           @default(true) @map("is_active")
+  notes              String?
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
+
+  // Relations
+  route    Route?    @relation(fields: [routeId], references: [id])
+  contract Contract? @relation(fields: [contractId], references: [id])
+  bus      Bus       @relation(fields: [busId], references: [id])
+  driver   Employee  @relation("DriverTemplates", fields: [driverId], references: [id])
+  escort   Employee? @relation("EscortTemplates", fields: [escortId], references: [id])
+  client   Client    @relation(fields: [clientId], references: [id])
+
+  @@map("recurring_trip_templates")
+}
+
+// ============================================================================
+// INVOICES
+// ============================================================================
+
+model Invoice {
+  id                 Int           @id @default(autoincrement())
+  invoiceNumber      String        @unique @map("invoice_number")
+  clientId           Int           @map("client_id")
+  contractId         Int?          @map("contract_id")
+  invoiceDate        DateTime      @map("invoice_date") @db.Date
+  dueDate            DateTime      @map("due_date") @db.Date
+  invoiceType        InvoiceType   @map("invoice_type")
+  relatedInvoiceId   Int?          @map("related_invoice_id")
+  billingPeriodStart DateTime?     @map("billing_period_start") @db.Date
+  billingPeriodEnd   DateTime?     @map("billing_period_end") @db.Date
+  subtotal           Decimal       @db.Decimal(10, 2)
+  vatRate            Decimal       @default(19.00) @map("vat_rate") @db.Decimal(5, 2)
+  vatAmount          Decimal       @map("vat_amount") @db.Decimal(10, 2)
+  totalAmount        Decimal       @map("total_amount") @db.Decimal(10, 2)
+  amountPaid         Decimal       @default(0) @map("amount_paid") @db.Decimal(10, 2)
+  paymentStatus      PaymentStatus @default(Unpaid) @map("payment_status")
+  notes              String?
+  internalNotes      String?       @map("internal_notes")
+  deletedAt          DateTime?     @map("deleted_at")
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
+
+  // Relations
+  client         Client            @relation(fields: [clientId], references: [id])
+  contract       Contract?         @relation(fields: [contractId], references: [id])
+  relatedInvoice Invoice?          @relation("CreditNotes", fields: [relatedInvoiceId], references: [id])
+  creditNotes    Invoice[]         @relation("CreditNotes")
+  lineItems      InvoiceLineItem[]
+  payments       InvoicePayment[]
+
+  @@index([invoiceNumber])
+  @@index([clientId])
+  @@index([dueDate, paymentStatus])
+  @@index([invoiceDate])
+  @@map("invoices")
+}
+
+model InvoiceLineItem {
+  id          Int       @id @default(autoincrement())
+  invoiceId   Int       @map("invoice_id")
+  tripId      Int?      @map("trip_id")
+  description String
+  serviceDate DateTime? @map("service_date") @db.Date
+  busId       Int?      @map("bus_id")
+  driverId    Int?      @map("driver_id")
+  quantity    Decimal   @db.Decimal(10, 3)
+  unitPrice   Decimal   @map("unit_price") @db.Decimal(10, 2)
+  vatRate     Decimal?  @map("vat_rate") @db.Decimal(5, 2)
+  totalPrice  Decimal   @map("total_price") @db.Decimal(10, 2)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  invoice Invoice   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  trip    Trip?     @relation(fields: [tripId], references: [id])
+  bus     Bus?      @relation(fields: [busId], references: [id])
+  driver  Employee? @relation(fields: [driverId], references: [id])
+
+  @@map("invoice_line_items")
+}
+
+model InvoicePayment {
+  id            Int           @id @default(autoincrement())
+  invoiceId     Int           @map("invoice_id")
+  amount        Decimal       @db.Decimal(10, 2)
+  paymentDate   DateTime      @map("payment_date") @db.Date
+  paymentMethod PaymentMethod @map("payment_method")
+  reference     String?
+  notes         String?
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  // Relations
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+  @@map("invoice_payments")
+}
+
+// ============================================================================
+// MAINTENANCE
+// ============================================================================
+
+model MaintenanceRecord {
+  id                 Int               @id @default(autoincrement())
+  busId              Int               @map("bus_id")
+  maintenanceType    MaintenanceType   @map("maintenance_type")
+  scheduledDate      DateTime?         @map("scheduled_date") @db.Date
+  completedDate      DateTime?         @map("completed_date") @db.Date
+  mileageAtService   Int?              @map("mileage_at_service")
+  description        String?
+  partsReplaced      Json?             @map("parts_replaced") // Array of parts
+  laborHours         Decimal?          @map("labor_hours") @db.Decimal(5, 2)
+  vendorId           Int?              @map("vendor_id")
+  estimatedCost      Decimal?          @map("estimated_cost") @db.Decimal(10, 2)
+  actualCost         Decimal?          @map("actual_cost") @db.Decimal(10, 2)
+  status             MaintenanceStatus @default(Scheduled)
+  nextServiceMileage Int?              @map("next_service_mileage")
+  nextServiceDate    DateTime?         @map("next_service_date") @db.Date
+  notes              String?
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
+
+  // Relations
+  bus         Bus          @relation(fields: [busId], references: [id])
+  vendor      Vendor?      @relation(fields: [vendorId], references: [id])
+  vendorBills VendorBill[]
+
+  @@index([busId])
+  @@index([completedDate])
+  @@index([status])
+  @@map("maintenance_records")
+}
+
+// ============================================================================
+// FUEL RECORDS
+// ============================================================================
+
+model FuelRecord {
+  id                Int        @id @default(autoincrement())
+  busId             Int        @map("bus_id")
+  date              DateTime   @db.Date
+  fuelQuantityLiters Decimal   @map("fuel_quantity_liters") @db.Decimal(10, 3)
+  costPerLiter      Decimal    @map("cost_per_liter") @db.Decimal(10, 4)
+  totalCost         Decimal    @map("total_cost") @db.Decimal(10, 2)
+  mileageAtRefuel   Int        @map("mileage_at_refuel")
+  fuelStation       String?    @map("fuel_station")
+  driverId          Int?       @map("driver_id")
+  vendorBillId      Int?       @map("vendor_bill_id")
+  source            FuelSource
+  notes             String?
+  createdAt         DateTime   @default(now()) @map("created_at")
+  updatedAt         DateTime   @updatedAt @map("updated_at")
+
+  // Relations
+  bus        Bus         @relation(fields: [busId], references: [id])
+  driver     Employee?   @relation(fields: [driverId], references: [id])
+  vendorBill VendorBill? @relation(fields: [vendorBillId], references: [id])
+
+  @@index([busId, date])
+  @@map("fuel_records")
+}
+
+model FuelUploadLog {
+  id                  Int          @id @default(autoincrement())
+  uploadDatetime      DateTime     @default(now()) @map("upload_datetime")
+  fileName            String       @map("file_name")
+  fileSizeBytes       Int?         @map("file_size_bytes")
+  totalRowsProcessed  Int          @map("total_rows_processed")
+  successfulRows      Int          @map("successful_rows")
+  failedRows          Int          @map("failed_rows")
+  errorDetails        Json?        @map("error_details")
+  status              UploadStatus
+  createdAt           DateTime     @default(now()) @map("created_at")
+
+  @@map("fuel_upload_logs")
+}
+
+// ============================================================================
+// AUDIT LOGGING
+// ============================================================================
+
+model AuditLog {
+  id           Int         @id @default(autoincrement())
+  tableName    String      @map("table_name")
+  recordId     Int         @map("record_id")
+  action       AuditAction
+  fieldChanges Json?       @map("field_changes")
+  userId       Int?        @map("user_id")
+  ipAddress    String?     @map("ip_address")
+  userAgent    String?     @map("user_agent")
+  createdAt    DateTime    @default(now()) @map("created_at")
+
+  @@index([tableName, recordId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ============================================================================
+// DOCUMENT STORAGE
+// ============================================================================
+
+model Document {
+  id         Int        @id @default(autoincrement())
+  entityType EntityType @map("entity_type")
+  entityId   Int        @map("entity_id")
+  fileName   String     @map("file_name")
+  fileType   String     @map("file_type")
+  fileSizeBytes Int     @map("file_size_bytes")
+  fileUrl    String     @map("file_url")
+  version    Int        @default(1)
+  isCurrent  Boolean    @default(true) @map("is_current")
+  uploadedAt DateTime   @default(now()) @map("uploaded_at")
+  createdAt  DateTime   @default(now()) @map("created_at")
+
+  @@index([entityType, entityId])
+  @@map("documents")
+}
+
+// ============================================================================
+// AUTHENTICATION (Simple Admin)
+// ============================================================================
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  name         String
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  // Relations
+  refreshTokens RefreshToken[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
